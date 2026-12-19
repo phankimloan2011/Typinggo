@@ -127,8 +127,8 @@
         const TEACHER_PASSCODE = "0977889090";
         const EXAM_13_CODE = "2026";
         const EXAM_14_CODE = "123";
-        const GRADE_2_CLASSES = ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8"];
-        const GRADE_3_CLASSES = ["3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8"];
+        const GRADE_2_CLASSES = ["2.1", "2.2", "2.3", "2.4", "2.5"];
+        const GRADE_3_CLASSES = ["3.1", "3.2", "3.3", "3.4", "3.5"];
         const ALL_CLASSES = [...GRADE_2_CLASSES, ...GRADE_3_CLASSES];
 
         const firebaseConfig = {
@@ -433,7 +433,7 @@
         const calcExpectedScore = (completionPercent, accuracyPercent) => {
             const comp = Math.max(0, Math.min(100, Number(completionPercent) || 0));
             const acc = Math.max(0, Math.min(100, Number(accuracyPercent) || 0));
-            const rawScore = ((comp / 100) * 4) + ((acc / 100) * 5);
+            const rawScore = ((comp / 100) * 3) + ((acc / 100) * 5);
             return Math.round(rawScore);
         };
 
@@ -1004,15 +1004,20 @@
                     <div className="bg-[#202124] text-white p-2 flex justify-between items-center shadow-md z-20 h-14">
                         <div className="flex items-center gap-3 h-full">
                             <div className="font-bold text-lg ml-2 flex items-center gap-2">⌨️ Go</div>
-                            <div className={`bg-white rounded px-2 py-1 flex items-center h-8 border-2 ${!isNameConfirmed ? 'border-transparent' : 'border-green-500'} ml-2`}>
+                            <div
+                                onClick={() => setShowNameModal(true)}
+                                className={`bg-white rounded px-2 py-1 flex items-center h-8 border-2 ${!isNameConfirmed ? 'border-transparent' : 'border-green-500'} ml-2 cursor-pointer`}
+                            >
                                 <span className="text-gray-500 mr-2 text-sm">👤</span>
                                 <input 
                                     id="playerNameInput"
                                     type="text" placeholder="Nhập tên của em..." value={playerName} 
+                                    onClick={(e) => { e.stopPropagation(); setShowNameModal(true); }}
+                                    onFocus={() => setShowNameModal(true)}
                                     onChange={(e) => { setPlayerName(e.target.value); setIsNameConfirmed(false); }} 
                                     onBlur={handleNameBlur}
                                     onKeyDown={handleNameKeyDown}
-                                    className="text-black outline-none border-none bg-transparent w-36 text-sm font-bold"
+                                    className="text-black outline-none border-none bg-transparent w-36 text-sm font-bold cursor-pointer"
                                 />
                             </div>
                             <button
@@ -1175,8 +1180,8 @@
                                                 className="border-2 border-green-500 bg-green-50 text-green-900 px-3 py-1.5 rounded-lg text-sm font-bold outline-none cursor-pointer"
                                             >
                                                 <option value="ALL">Tất cả các lớp</option>
-                                                <option value="GRADE_2">Khối 2 (2.1 - 2.8)</option>
-                                                <option value="GRADE_3">Khối 3 (3.1 - 3.8)</option>
+                                                <option value="GRADE_2">Khối 2 (2.1 - 2.5)</option>
+                                                <option value="GRADE_3">Khối 3 (3.1 - 3.5)</option>
                                                 {ALL_CLASSES.map(cls => (
                                                     <option key={cls} value={cls}>Lớp {cls}</option>
                                                 ))}
