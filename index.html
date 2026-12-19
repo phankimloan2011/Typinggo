@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <title>Go - Luyện gõ phím</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.6/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.8.0/firebase-app-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.8.0/firebase-auth-compat.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; margin: 0; background-color: #e5e7eb; }
+        .ocean-bg { background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%); position: relative; }
+        .key {
+            display: inline-flex; justify-content: center; align-items: center;
+            border-radius: 6px; font-weight: bold; font-size: 0.9rem; color: #333;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2); transition: all 0.05s;
+            margin: 2px; user-select: none; border: 1px solid rgba(0,0,0,0.1);
+        }
+        .key:active, .key.active-typing {
+            transform: translateY(4px); box-shadow: 0 0px 0 rgba(0, 0, 0, 0.2); filter: brightness(0.9);
+        }
+        .key.target-key {
+            background-color: #ffffff !important; border: 4px solid #ef4444 !important; 
+            color: #ef4444 !important; transform: scale(1.15); 
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.8); z-index: 50;
+            animation: pulseTarget 0.5s infinite alternate;
+        }
+        @keyframes pulseTarget {
+            from { transform: scale(1.1); }
+            to { transform: scale(1.25); box-shadow: 0 0 25px rgba(239, 68, 68, 1); }
+        }
+        .c-orange { background-color: #ffa94d; } 
+        .c-yellow { background-color: #ffd43b; } 
+        .c-blue { background-color: #74c0fc; }   
+        .c-green { background-color: #69db7c; }  
+        .c-dark { background-color: #495057; color: white; } 
+        .bubble {
+            position: absolute; background: rgba(255, 255, 255, 0.4); border-radius: 50%;
+            animation: float 4s infinite ease-in;
+        }
+        @keyframes float {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
+        .fish { animation: float-fish 4s ease-in-out infinite; }
+        .fish-slow { animation: float-fish 6s ease-in-out infinite; }
+        @keyframes float-fish {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        .typing-char {
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: all 0.1s; border-radius: 4px; flex-shrink: 0;
+            min-width: clamp(16px, 1.85vw, 32px);
+            height: clamp(38px, 3.6vw, 56px);
+            font-size: clamp(1.4rem, 2.3vw, 2.8rem);
+            margin: 2px 0.5px;
+        }
+        
+        .typing-char.current { border: 2.5px solid #1e293b; color: #000; font-weight: bold; background-color: rgba(255,255,255,0.3); }
+        .typing-char.done { color: rgba(255,255,255,0.5); }
+        .typing-char.waiting { color: #000; }
+        .typing-char.error {
+            border-color: #ef4444 !important; color: #ef4444; background-color: #fee2e2;
+            animation: shake 0.3s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-4px); }
+            40%, 80% { transform: translateX(4px); }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    </style>
+</head>
+<body>
+    
+    <script>
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                var root = document.getElementById('root');
+                if (root && root.innerHTML.trim() === '') {
+                    document.body.innerHTML = '<div style="background:#fef2f2; color:#991b1b; padding:40px; font-family:sans-serif; text-align:center; height:100vh; display:flex; flex-direction:column; justify-content:center; align-items:center;">' +
+                        '<h1 style="font-size:32px; margin-bottom:20px;">⚠️ LỖI KHÔNG THỂ KHỞI CHẠY GIAO DIỆN</h1>' +
+                        '<p style="font-size:20px; max-width:800px; line-height:1.6;"><b>Nguyên nhân 1:</b> Thầy/Cô đã <b>copy thiếu code</b> ở phần cuối cùng. Vui lòng quay lại chat, bấm nút <b>Copy</b> ở góc khung mã thay vì bôi đen thủ công rồi dán lại.</p>' +
+                        '<p style="font-size:20px; max-width:800px; line-height:1.6; margin-top:15px;"><b>Nguyên nhân 2:</b> GitHub đang mất vài phút để cập nhật code. Thầy/Cô vui lòng chờ 2 phút rồi nhấn nút bên dưới.</p>' +
+                        '<button onclick="window.location.reload(true)" style="margin-top:30px; padding:15px 30px; font-size:20px; background-color:#dc2626; color:white; border:none; border-radius:10px; cursor:pointer; font-weight:bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2);">🔄 TẢI LẠI TRANG KHI ĐÃ ĐỢI 2 PHÚT</button>' +
+                        '</div>';
+                }
+            }, 4000);
+        });
+    </script>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        class ErrorBoundary extends React.Component {
+            constructor(props) { super(props); this.state = { hasError: false, errorInfo: null }; }
+            static getDerivedStateFromError(error) { return { hasError: true }; }
+            componentDidCatch(error, errorInfo) { this.setState({ errorInfo: error.toString() }); }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-10 text-red-600 bg-white m-10 rounded-xl shadow-2xl border-4 border-red-500 text-center relative z-50">
+                            <h2 className="text-3xl font-bold mb-4">⚠️ LỖI HIỂN THỊ GIAO DIỆN</h2>
+                            <code className="bg-gray-100 p-4 block text-left text-sm text-gray-800 border rounded">{this.state.errorInfo}</code>
+                        </div>
+                    );
+                }
+                return this.props.children; 
+            }
+        }
+
+        const TEACHER_PASSCODE = "0977889090";
+        const EXAM_13_CODE = "2026";
+        const GRADE_2_CLASSES = ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8"];
+        const GRADE_3_CLASSES = ["3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8"];
+        const ALL_CLASSES = [...GRADE_2_CLASSES, ...GRADE_3_CLASSES];
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCwRiDIS3HifRs-3kCRaGPZVsDi56Y6Olk",
+            authDomain: "luyen-go-2026.firebaseapp.com",
+            projectId: "luyen-go-2026",
+            storageBucket: "luyen-go-2026.firebasestorage.app",
+            messagingSenderId: "269907232052",
+            appId: "1:269907232052:web:a689e6145a9e41e9495161"
+        };
+        
+        let db = null;
+        let isOffline = false;
+
+        try {
+            if (typeof firebase !== 'undefined') {
+                if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                firebase.auth().signInAnonymously().catch(e => console.log(e));
+            } else {
+                isOffline = true;
+            }
+        } catch (err) {
+            isOffline = true;
+        }
+
+        const lessons = [
+            { id: 1, title: "Bài 1: Hàng phím cơ sở", text: "a s d f g h j k l ;", loops: 3 },
+            { id: 2, title: "Bài 2: Hàng phím trên", text: "q w e r t y u i o p", loops: 3 },
+            { id: 3, title: "Bài 3: Hàng phím dưới", text: "z x c v b n m , . /", loops: 3 },
+            { id: 4, title: "Bài 4: Hàng phím số", text: "1 2 3 4 5 6 7 8 9 0", loops: 3 },
+            { id: 5, title: "Bài 5: Tổng hợp", texts: [
+                "a q z s w x d e c f r v", "; p / l o . k i , j u m", 
+                "a q z s w x d e c f r v", "; p / l o . k i , j u m", 
+                "a q z s w x d e c f r v", "; p / l o . k i , j u m"
+            ]},
+            { id: 6, title: "Bài 6: CĐ Gia đình", texts: [
+                "ba me yeu em", "em yeu gia dinh", "ban be vui ve", "cung nhau di choi", "chia se do choi"
+            ]},
+            { id: 7, title: "Bài 7: CĐ Trường lớp", texts: [
+                "truong cua em dep", "co giao hien hoa", "sach vo thom tho", "chuong reo vao lop", "ra choi san truong"
+            ]},
+            { id: 8, title: "Bài 8: CĐ Thiên nhiên", texts: [
+                "chu meo de thuong", "cho con giu nha", "bong hoa no ro", "bau troi trong xanh", "chim hot liu lo"
+            ]},
+            { id: 9, title: "Bài 9: Luyện tập 1", texts: [
+                "Yeu To quoc, yeu dong bao",
+                "Hoc tap tot, lao dong tot",
+                "Doan ket tot, ky luat tot",
+                "Giu gin ve sinh that tot",
+                "Khiem ton, that tha, dung cam"
+            ]},
+            { id: 10, title: "Bài 10: Luyện tập 2", texts: [
+                "Ai yeu cac nhi dong",
+                "Bang Bac Ho Chi Minh?",
+                "Tinh cac chau ngoan ngoan,",
+                "Mat cac chau xinh xinh,",
+                "Mong cac chau co gang,",
+                "Thi dua hoc va hanh.",
+                "Tuoi nho lam viec nho,",
+                "Tuy theo suc cua minh",
+                "Cac chau hay xung dang",
+                "Chau Bac Ho Chi Minh!"
+            ]},
+            { 
+                id: 11, 
+                title: "Bài 11: Thực hành 1", 
+                isExam: true,
+                timeLimit: 600,
+                texts: [
+                    "Nam nay em hoc lop ba tai truong tieu hoc.",
+                    "Sang nao em cung day som de tap the duc.",
+                    "Em an sang cung bo me roi den truong.",
+                    "Lop em co rat nhieu ban than va vui tinh.",
+                    "Gio ra choi, chung em hay nhay day o san.",
+                    "Em thich nhat la tiet Tin hoc o phong may.",
+                    "Thay co day em go ban phim bang muoi ngon.",
+                    "Nha em co nuoi mot chu cho con rat ngoan.",
+                    "Buoi toi, em hoc bai xong roi moi di ngu.",
+                    "Em rat yeu gia dinh va ngoi truong cua minh."
+                ]
+            },
+            { 
+                id: 12, 
+                title: "Bài 12: Thực hành 2", 
+                isExam: true,
+                timeLimit: 600,
+                texts: [
+                    "Em se la mua xuan cua me",
+                    "Em se la mau nang cua cha",
+                    "Em den truong hoc bao dieu la",
+                    "Moi biet cuoi la nhung nu hoa",
+                    "Trang sach hong nam mo ma ngu",
+                    "Em goi dau tren nhung dong tho",
+                    "Em thay minh la hoa hong nho",
+                    "Bay giua troi lam mat ngay qua.",
+                    "Troi menh mong dat hien hoa",
+                    "Ban chan em di nhe nhe",
+                    "Dua em vao tinh nguoi bao la",
+                    "Cay co rung bay chim lam to",
+                    "Song co nguon tu suoi chay ra",
+                    "Tim moi nguoi la que nha nho",
+                    "Tinh nong tham nhu mat troi xa."
+                ]
+            },
+            {
+                id: 13,
+                title: "Bài 13: Kiểm tra",
+                isExam: true,
+                requiresCode: EXAM_13_CODE,
+                timeLimit: 600,
+                texts: [
+                    "Chu be loat choat",
+                    "Cai xac xinh xinh",
+                    "Cai chan thoan thoat",
+                    "Cai dau nghenh nghenh",
+                    "Ca lo doi lech",
+                    "Mom huyt sao vang",
+                    "Nhu con chim chich",
+                    "Nhay tren duong vang"
+                ]
+            }
+        ];
+
+        const getCharFromCode = (code, shiftKey) => {
+            const codeMap = {
+                'KeyA': 'a', 'KeyB': 'b', 'KeyC': 'c', 'KeyD': 'd', 'KeyE': 'e',
+                'KeyF': 'f', 'KeyG': 'g', 'KeyH': 'h', 'KeyI': 'i', 'KeyJ': 'j',
+                'KeyK': 'k', 'KeyL': 'l', 'KeyM': 'm', 'KeyN': 'n', 'KeyO': 'o',
+                'KeyP': 'p', 'KeyQ': 'q', 'KeyR': 'r', 'KeyS': 's', 'KeyT': 't',
+                'KeyU': 'u', 'KeyV': 'v', 'KeyW': 'w', 'KeyX': 'x', 'KeyY': 'y', 'KeyZ': 'z',
+                'Digit1': '1', 'Digit2': '2', 'Digit3': '3', 'Digit4': '4', 'Digit5': '5',
+                'Digit6': '6', 'Digit7': '7', 'Digit8': '8', 'Digit9': '9', 'Digit0': '0',
+                'Space': ' ', 'Comma': ',', 'Period': '.', 'Slash': '/', 'Semicolon': ';',
+                'Quote': "'", 'BracketLeft': '[', 'BracketRight': ']', 'Backslash': '\\',
+                'Minus': '-', 'Equal': '='
+            };
+
+            const shiftMap = {
+                '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')',
+                ',': '<', '.': '>', '/': '?', ';': ':', "'": '"', '[': '{', ']': '}', '\\': '|', '-': '_', '=': '+'
+            };
+
+            let baseChar = codeMap[code];
+            if (!baseChar) return null;
+
+            if (shiftKey) {
+                if (/[a-z]/.test(baseChar)) return baseChar.toUpperCase();
+                return shiftMap[baseChar] || baseChar;
+            }
+            return baseChar;
+        };
+
+        const CuteHand = ({ isLeft, expectedFingerName, expectedShiftFingerName }) => {
+            const cuffColor = isLeft ? "#0ea5e9" : "#f97316";
+            const getFill = (fingerName) => {
+                const fullTargetName = `${fingerName} tay ${isLeft ? 'trái' : 'phải'}`;
+                
+                if (expectedFingerName === fullTargetName) {
+                    if (fingerName === 'Ngón út') return '#ffa94d';     
+                    if (fingerName === 'Ngón áp út') return '#ffd43b';  
+                    if (fingerName === 'Ngón giữa') return '#74c0fc';   
+                    if (fingerName === 'Ngón trỏ') return '#69db7c';    
+                }
+                
+                if (expectedShiftFingerName === fullTargetName) {
+                    return '#ffa94d'; 
+                }
+
+                if (expectedFingerName === 'Ngón cái' && fingerName === 'Ngón cái') return '#ffd43b';
+                return '#fed7aa'; 
+            };
+
+            return (
+                <svg width="200" height="240" viewBox="0 0 115 135" style={{ transform: isLeft ? 'none' : 'scaleX(-1)' }} className="drop-shadow-2xl">
+                    <rect x="25" y="110" width="50" height="20" rx="5" fill={cuffColor} stroke="#1e293b" strokeWidth="3"/>
+                    <rect x="20" y="40" width="14" height="40" rx="7" fill={getFill('Ngón út')} stroke="#1e293b" strokeWidth="3" style={{transition: 'fill 0.2s'}}/>
+                    <rect x="36" y="20" width="14" height="60" rx="7" fill={getFill('Ngón áp út')} stroke="#1e293b" strokeWidth="3" style={{transition: 'fill 0.2s'}}/>
+                    <rect x="52" y="10" width="14" height="70" rx="7" fill={getFill('Ngón giữa')} stroke="#1e293b" strokeWidth="3" style={{transition: 'fill 0.2s'}}/>
+                    <rect x="68" y="30" width="14" height="50" rx="7" fill={getFill('Ngón trỏ')} stroke="#1e293b" strokeWidth="3" style={{transition: 'fill 0.2s'}}/>
+                    <rect x="18" y="65" width="66" height="50" rx="15" fill="#fed7aa" stroke="#1e293b" strokeWidth="3"/>
+                    <path d="M 82 75 Q 110 75 105 93 Q 100 103 80 95" fill={getFill('Ngón cái')} stroke="#1e293b" strokeWidth="3" strokeLinecap="round" style={{transition: 'fill 0.2s'}}/>
+                    <rect x="21" y="66" width="60" height="46" rx="10" fill="#fed7aa" />
+                    <path d="M 80 77 Q 106 77 101 90 Q 95 100 80 92" fill={getFill('Ngón cái')} style={{transition: 'fill 0.2s'}}/>
+                    <circle cx="38" cy="90" r="3" fill="#1e293b"/>
+                    <circle cx="62" cy="90" r="3" fill="#1e293b"/>
+                    <path d="M 45 95 Q 50 100 55 95" stroke="#1e293b" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+                    <circle cx="30" cy="94" r="4" fill="#fca5a5" opacity="0.8"/>
+                    <circle cx="70" cy="94" r="4" fill="#fca5a5" opacity="0.8"/>
+                </svg>
+            );
+        };
+
+        const keyboardLayout = [
+            [
+                { char: '`', code: 'Backquote', class: 'c-orange w-10 h-10' }, { char: '1', code: 'Digit1', class: 'c-orange w-10 h-10' }, { char: '2', code: 'Digit2', class: 'c-yellow w-10 h-10' }, 
+                { char: '3', code: 'Digit3', class: 'c-blue w-10 h-10' }, { char: '4', code: 'Digit4', class: 'c-orange w-10 h-10' }, { char: '5', code: 'Digit5', class: 'c-orange w-10 h-10' }, 
+                { char: '6', code: 'Digit6', class: 'c-green w-10 h-10' }, { char: '7', code: 'Digit7', class: 'c-green w-10 h-10' }, { char: '8', code: 'Digit8', class: 'c-blue w-10 h-10' }, 
+                { char: '9', code: 'Digit9', class: 'c-yellow w-10 h-10' }, { char: '0', code: 'Digit0', class: 'c-orange w-10 h-10' }, { char: '-', code: 'Minus', class: 'c-orange w-10 h-10' }, 
+                { char: '=', code: 'Equal', class: 'c-orange w-10 h-10' }, { char: 'Backspace', code: 'Backspace', class: 'c-orange w-24 h-10 text-xs' }
+            ],
+            [
+                { char: 'Tab', code: 'Tab', class: 'c-orange w-16 h-10 text-xs' }, { char: 'q', code: 'KeyQ', class: 'c-orange w-10 h-10 uppercase' }, { char: 'w', code: 'KeyW', class: 'c-yellow w-10 h-10 uppercase' }, 
+                { char: 'e', code: 'KeyE', class: 'c-blue w-10 h-10 uppercase' }, { char: 'r', code: 'KeyR', class: 'c-orange w-10 h-10 uppercase' }, { char: 't', code: 'KeyT', class: 'c-orange w-10 h-10 uppercase' }, 
+                { char: 'y', code: 'KeyY', class: 'c-green w-10 h-10 uppercase' }, { char: 'u', code: 'KeyU', class: 'c-green w-10 h-10 uppercase' }, { char: 'i', code: 'KeyI', class: 'c-blue w-10 h-10 uppercase' }, 
+                { char: 'o', code: 'KeyO', class: 'c-yellow w-10 h-10 uppercase' }, { char: 'p', code: 'KeyP', class: 'c-orange w-10 h-10 uppercase' }, { char: '[', code: 'BracketLeft', class: 'c-orange w-10 h-10' }, 
+                { char: ']', code: 'BracketRight', class: 'c-orange w-10 h-10' }, { char: '\\', code: 'Backslash', class: 'c-orange w-14 h-10' }
+            ],
+            [
+                { char: 'CapsLock', code: 'CapsLock', class: 'c-orange w-20 h-10 text-xs' }, { char: 'a', code: 'KeyA', class: 'c-orange w-10 h-10 uppercase' }, { char: 's', code: 'KeyS', class: 'c-yellow w-10 h-10 uppercase' }, 
+                { char: 'd', code: 'KeyD', class: 'c-blue w-10 h-10 uppercase' }, { char: 'f', code: 'KeyF', class: 'c-orange w-10 h-10 uppercase' }, { char: 'g', code: 'KeyG', class: 'c-orange w-10 h-10 uppercase' }, 
+                { char: 'h', code: 'KeyH', class: 'c-green w-10 h-10 uppercase' }, { char: 'j', code: 'KeyJ', class: 'c-green w-10 h-10 uppercase' }, { char: 'k', code: 'KeyK', class: 'c-blue w-10 h-10 uppercase' }, 
+                { char: 'l', code: 'KeyL', class: 'c-yellow w-10 h-10 uppercase' }, { char: ';', code: 'Semicolon', class: 'c-orange w-10 h-10' }, { char: "'", code: 'Quote', class: 'c-orange w-10 h-10' }, 
+                { char: 'Enter', code: 'Enter', class: 'c-orange w-20 h-10 text-xs' }
+            ],
+            [
+                { char: 'Shift', code: 'ShiftLeft', class: 'c-orange w-28 h-10 text-xs' }, { char: 'z', code: 'KeyZ', class: 'c-orange w-10 h-10 uppercase' }, { char: 'x', code: 'KeyX', class: 'c-yellow w-10 h-10 uppercase' }, 
+                { char: 'c', code: 'KeyC', class: 'c-blue w-10 h-10 uppercase' }, { char: 'v', code: 'KeyV', class: 'c-orange w-10 h-10 uppercase' }, { char: 'b', code: 'KeyB', class: 'c-orange w-10 h-10 uppercase' }, 
+                { char: 'n', code: 'KeyN', class: 'c-green w-10 h-10 uppercase' }, { char: 'm', code: 'KeyM', class: 'c-green w-10 h-10 uppercase' }, { char: ',', code: 'Comma', class: 'c-yellow w-10 h-10' }, 
+                { char: '.', code: 'Period', class: 'c-orange w-10 h-10' }, { char: '/', code: 'Slash', class: 'c-orange w-10 h-10' }, { char: 'Shift', label: 'Shift', code: 'ShiftRight', class: 'c-orange w-24 h-10 text-xs' }
+            ],
+            [
+                { char: 'Ctrl', code: 'ControlLeft', class: 'c-orange w-12 h-10 text-xs' }, { char: 'Win', code: 'MetaLeft', class: 'c-orange w-12 h-10 text-xs' }, { char: 'Alt', code: 'AltLeft', class: 'c-yellow w-12 h-10 text-xs' }, 
+                { char: ' ', label: 'SPACE', code: 'Space', class: 'c-yellow w-[300px] h-10 text-xs' }, 
+                { char: 'AltGr', code: 'AltRight', class: 'c-yellow w-12 h-10 text-xs' }, { char: 'Win', label: 'Win', code: 'MetaRight', class: 'c-orange w-12 h-10 text-xs' }, { char: 'Menu', code: 'ContextMenu', class: 'c-orange w-12 h-10 text-xs' }, { char: 'Ctrl', label: 'Ctrl', code: 'ControlRight', class: 'c-orange w-12 h-10 text-xs' }
+            ]
+        ];
+
+        const getFingerSuggestion = (char) => {
+            if (!char) return null;
+            if (char === ' ') return { name: "Ngón cái", color: "bg-orange-400", letter: "-", isUpper: false, shiftName: null, baseCode: 'Space' };
+            
+            let normalizedChar = char.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+            let isUpper = char !== char.toLowerCase() && /[a-z]/i.test(normalizedChar);
+            
+            if (char === '?') { normalizedChar = '/'; isUpper = true; }
+            if (char === '!') { normalizedChar = '1'; isUpper = true; }
+
+            const map = {
+                'q': { finger: 'Ngón út tay trái', code: 'KeyQ' }, 'a': { finger: 'Ngón út tay trái', code: 'KeyA' }, 'z': { finger: 'Ngón út tay trái', code: 'KeyZ' }, '1': { finger: 'Ngón út tay trái', code: 'Digit1' },
+                'w': { finger: 'Ngón áp út tay trái', code: 'KeyW' }, 's': { finger: 'Ngón áp út tay trái', code: 'KeyS' }, 'x': { finger: 'Ngón áp út tay trái', code: 'KeyX' }, '2': { finger: 'Ngón áp út tay trái', code: 'Digit2' },
+                'e': { finger: 'Ngón giữa tay trái', code: 'KeyE' }, 'd': { finger: 'Ngón giữa tay trái', code: 'KeyD' }, 'c': { finger: 'Ngón giữa tay trái', code: 'KeyC' }, '3': { finger: 'Ngón giữa tay trái', code: 'Digit3' },
+                'r': { finger: 'Ngón trỏ tay trái', code: 'KeyR' }, 'f': { finger: 'Ngón trỏ tay trái', code: 'KeyF' }, 'v': { finger: 'Ngón trỏ tay trái', code: 'KeyV' }, '4': { finger: 'Ngón trỏ tay trái', code: 'Digit4' },
+                't': { finger: 'Ngón trỏ tay trái', code: 'KeyT' }, 'g': { finger: 'Ngón trỏ tay trái', code: 'KeyG' }, 'b': { finger: 'Ngón trỏ tay trái', code: 'KeyB' }, '5': { finger: 'Ngón trỏ tay trái', code: 'Digit5' },
+                'y': { finger: 'Ngón trỏ tay phải', code: 'KeyY' }, 'h': { finger: 'Ngón trỏ tay phải', code: 'KeyH' }, 'n': { finger: 'Ngón trỏ tay phải', code: 'KeyN' }, '6': { finger: 'Ngón trỏ tay phải', code: 'Digit6' },
+                'u': { finger: 'Ngón trỏ tay phải', code: 'KeyU' }, 'j': { finger: 'Ngón trỏ tay phải', code: 'KeyJ' }, 'm': { finger: 'Ngón trỏ tay phải', code: 'KeyM' }, '7': { finger: 'Ngón trỏ tay phải', code: 'Digit7' },
+                'i': { finger: 'Ngón giữa tay phải', code: 'KeyI' }, 'k': { finger: 'Ngón giữa tay phải', code: 'KeyK' }, ',': { finger: 'Ngón giữa tay phải', code: 'Comma' }, '8': { finger: 'Ngón giữa tay phải', code: 'Digit8' },
+                'o': { finger: 'Ngón áp út tay phải', code: 'KeyO' }, 'l': { finger: 'Ngón áp út tay phải', code: 'KeyL' }, '.': { finger: 'Ngón áp út tay phải', code: 'Period' }, '9': { finger: 'Ngón áp út tay phải', code: 'Digit9' },
+                'p': { finger: 'Ngón út tay phải', code: 'KeyP' }, ';': { finger: 'Ngón út tay phải', code: 'Semicolon' }, '/': { finger: 'Ngón út tay phải', code: 'Slash' }, '0': { finger: 'Ngón út tay phải', code: 'Digit0' }
+            };
+            
+            const info = map[normalizedChar] || { finger: "Ngón út tay phải", code: null };
+            const name = info.finger;
+            
+            let shiftName = null;
+            if (isUpper) {
+                if (name.includes('tay trái')) {
+                    shiftName = 'Ngón út tay phải';
+                } else {
+                    shiftName = 'Ngón út tay trái';
+                }
+            }
+
+            return { name, letter: normalizedChar, isUpper, shiftName, baseCode: info.code };
+        };
+
+        const calcCompletionPercent = (lessonObj, loop, charIdx) => {
+            if (lessonObj.texts) {
+                const totalChars = lessonObj.texts.reduce((sum, t) => sum + t.length, 0);
+                if (totalChars === 0) return 100;
+                const doneBefore = lessonObj.texts.slice(0, loop - 1).reduce((sum, t) => sum + t.length, 0);
+                return Math.min(100, Math.round(((doneBefore + charIdx) / totalChars) * 100));
+            } else {
+                const loops = lessonObj.loops || 3;
+                const totalChars = (lessonObj.text || "").length * loops;
+                if (totalChars === 0) return 100;
+                const doneBefore = (lessonObj.text || "").length * (loop - 1);
+                return Math.min(100, Math.round(((doneBefore + charIdx) / totalChars) * 100));
+            }
+        };
+
+        const calcStandardAccuracy = (correctCount, errorCount) => {
+            const total = correctCount + errorCount;
+            if (total === 0) return 100;
+            return Math.round((correctCount / total) * 100);
+        };
+
+        const calcExpectedScore = (completionPercent, accuracyPercent) => {
+            const comp = Math.max(0, Math.min(100, Number(completionPercent) || 0));
+            const acc = Math.max(0, Math.min(100, Number(accuracyPercent) || 0));
+            const rawScore = ((comp / 100) * 4) + ((acc / 100) * 5);
+            return Math.round(rawScore);
+        };
+
+        const formatScore = (score) => {
+            return String(Math.round(Number(score) || 0));
+        };
+
+        function App() {
+            const [playerName, setPlayerName] = React.useState("");
+            const [selectedGrade, setSelectedGrade] = React.useState(3);
+            const [grade2Class, setGrade2Class] = React.useState("2.1");
+            const [grade3Class, setGrade3Class] = React.useState("3.1");
+            const [isNameConfirmed, setIsNameConfirmed] = React.useState(false); 
+            const [showNameModal, setShowNameModal] = React.useState(false);     
+            
+            const [lesson, setLesson] = React.useState(lessons[0]);
+            const [pendingExamLesson, setPendingExamLesson] = React.useState(null);
+            const [examCodeInput, setExamCodeInput] = React.useState("");
+            const [examCodeError, setExamCodeError] = React.useState("");
+            const [currentLoop, setCurrentLoop] = React.useState(1);
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            
+            const [correctChars, setCorrectChars] = React.useState(0);
+            const [errors, setErrors] = React.useState(0);
+            const [startTime, setStartTime] = React.useState(null);
+            const [isFinished, setIsFinished] = React.useState(false);
+            const [isTimeout, setIsTimeout] = React.useState(false);
+            const [timeLeft, setTimeLeft] = React.useState(null);
+            const [finalResult, setFinalResult] = React.useState(null);
+
+            const [showStats, setShowStats] = React.useState(false);
+            const [statsData, setStatsData] = React.useState([]);
+            const [statsError, setStatsError] = React.useState("");
+            const [localSessionStats, setLocalSessionStats] = React.useState([]);
+            const [isTeacherMode, setIsTeacherMode] = React.useState(false);
+            const [classFilter, setClassFilter] = React.useState("ALL");
+            const [showPasscodeModal, setShowPasscodeModal] = React.useState(false);
+            const [passcodeInput, setPasscodeInput] = React.useState("");
+            const [passcodeError, setPasscodeError] = React.useState("");
+            
+            const [activeCode, setActiveCode] = React.useState(null); 
+            const [accuracy, setAccuracy] = React.useState(100);
+            const [hasError, setHasError] = React.useState(false); 
+            
+            const [sessionStart] = React.useState(() => Date.now() - 3600000); 
+
+            const currentText = (lesson.texts ? lesson.texts[currentLoop - 1] : lesson.text) || "";
+            const maxLoops = lesson.texts ? lesson.texts.length : (lesson.loops || 3);
+            const studentClass = selectedGrade === 2 ? grade2Class : grade3Class;
+
+            const latestStateRef = React.useRef({});
+            latestStateRef.current = { lesson, currentLoop, currentIndex, correctChars, errors, playerName, studentClass, startTime, isFinished };
+
+            const submitLesson = React.useCallback((timedOut = false, overrideCompletion = null, overrideCorrect = null) => {
+                const st = latestStateRef.current;
+                if (st.isFinished) return;
+
+                const timeTaken = timedOut
+                    ? (st.lesson.timeLimit || 600)
+                    : (st.startTime ? Math.floor((Date.now() - st.startTime) / 1000) : 0);
+
+                const completion = overrideCompletion !== null
+                    ? overrideCompletion
+                    : calcCompletionPercent(st.lesson, st.currentLoop, st.currentIndex);
+
+                const finalCorrect = overrideCorrect !== null ? overrideCorrect : st.correctChars;
+                const finalAcc = (finalCorrect + st.errors === 0)
+                    ? 0
+                    : calcStandardAccuracy(finalCorrect, st.errors);
+
+                const cleanName = (st.playerName || "Khách").trim() || "Khách";
+                const cleanClass = st.studentClass || "3.1";
+                const nowMs = Date.now();
+                const entry = {
+                    id: "local-" + nowMs + "-" + Math.random().toString(36).slice(2, 7),
+                    playerName: cleanName,
+                    studentClass: cleanClass,
+                    lessonTitle: st.lesson.title,
+                    errors: st.errors,
+                    accuracy: finalAcc,
+                    completion: completion,
+                    timeTaken: timeTaken,
+                    timeMs: nowMs
+                };
+
+                setIsFinished(true);
+                setIsTimeout(timedOut);
+                setAccuracy(finalAcc);
+                setFinalResult({ timeTaken, errors: st.errors, accuracy: finalAcc, completion });
+                setLocalSessionStats(prev => [entry, ...prev]);
+
+                if (db) {
+                    db.collection("stats").add({
+                        playerName: cleanName,
+                        studentClass: cleanClass,
+                        lessonTitle: st.lesson.title,
+                        errors: st.errors,
+                        accuracy: finalAcc,
+                        completion: completion,
+                        timeTaken: timeTaken,
+                        clientTimeMs: nowMs,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    }).then(() => {
+                        setStatsError("");
+                    }).catch(err => {
+                        setStatsError("Lỗi lưu điểm lên máy chủ: " + (err && err.message ? err.message : "Không có quyền ghi"));
+                    });
+                }
+            }, []);
+
+            React.useEffect(() => {
+                if (!lesson.isExam || !startTime || isFinished) return;
+
+                const timer = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    const remaining = Math.max(0, (lesson.timeLimit || 600) - elapsed);
+                    setTimeLeft(remaining);
+
+                    if (remaining <= 0) {
+                        clearInterval(timer);
+                        submitLesson(true);
+                    }
+                }, 500);
+
+                return () => clearInterval(timer);
+            }, [lesson, startTime, isFinished, submitLesson]);
+
+            React.useEffect(() => {
+                if (!db) return;
+                const unsubscribe = db.collection("stats").limit(300).onSnapshot(snapshot => {
+                    setStatsError("");
+                    const data = snapshot.docs.map(doc => {
+                        const docData = doc.data();
+                        let timeMs = 0;
+                        if (docData.timestamp && typeof docData.timestamp.toMillis === 'function') {
+                            timeMs = docData.timestamp.toMillis();
+                        } else if (typeof docData.clientTimeMs === 'number') {
+                            timeMs = docData.clientTimeMs;
+                        }
+                        return { id: doc.id, timeMs: timeMs, ...docData };
+                    }).sort((a, b) => (b.timeMs || 0) - (a.timeMs || 0));
+                    setStatsData(data);
+                }, err => {
+                    setStatsError("Lỗi đọc dữ liệu từ máy chủ: " + (err && err.message ? err.message : "Không có quyền đọc"));
+                });
+                return () => unsubscribe();
+            }, []);
+
+            React.useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return;
+                    
+                    if (!playerName || playerName.trim() === "" || !isNameConfirmed) {
+                        e.preventDefault();
+                        setShowNameModal(true);
+                        return;
+                    }
+
+                    if (e.ctrlKey || e.altKey || e.metaKey || e.key.startsWith('F')) return;
+                    
+                    if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Enter', 'Backspace'].includes(e.key) && !e.key.includes('Process')) return;
+                    
+                    if (!e.code) return;
+
+                    if (e.code.startsWith('Key') || e.code.startsWith('Digit') || ['Space', 'Comma', 'Period', 'Slash', 'Semicolon', 'Quote', 'BracketLeft', 'BracketRight', 'Backslash', 'Minus', 'Equal', 'Backquote'].includes(e.code)) {
+                        e.preventDefault(); 
+                    }
+
+                    if (isFinished) return;
+                    
+                    setActiveCode(e.code);
+
+                    const typedChar = getCharFromCode(e.code, e.shiftKey);
+                    if (typedChar === null) return; 
+
+                    if (!startTime) {
+                        setStartTime(Date.now());
+                        if (lesson.isExam) setTimeLeft(lesson.timeLimit || 600);
+                    }
+
+                    const expectedChar = currentText[currentIndex];
+
+                    if (typedChar === expectedChar) {
+                        setHasError(false); 
+                        const nextCorrect = correctChars + 1;
+                        setCorrectChars(nextCorrect);
+                        setAccuracy(calcStandardAccuracy(nextCorrect, errors));
+
+                        if (currentIndex + 1 === currentText.length) {
+                            if (currentLoop < maxLoops) {
+                                setCurrentLoop(prev => prev + 1);
+                                setCurrentIndex(0);
+                            } else {
+                                submitLesson(false, 100, nextCorrect);
+                            }
+                        } else {
+                            setCurrentIndex(prev => prev + 1);
+                        }
+                    } else {
+                        setHasError(true);
+                        const nextErrors = errors + 1;
+                        setErrors(nextErrors);
+                        setAccuracy(calcStandardAccuracy(correctChars, nextErrors));
+                    }
+                };
+                
+                const handleKeyUp = () => {
+                    setActiveCode(null);
+                };
+
+                window.addEventListener('keydown', handleKeyDown);
+                window.addEventListener('keyup', handleKeyUp);
+                return () => {
+                    window.removeEventListener('keydown', handleKeyDown);
+                    window.removeEventListener('keyup', handleKeyUp);
+                };
+            }, [currentIndex, isFinished, lesson, correctChars, errors, startTime, playerName, isNameConfirmed, currentLoop, currentText, maxLoops, submitLesson]);
+
+            const handleNameBlur = () => {
+                if (playerName.trim() !== "") {
+                    setIsNameConfirmed(true);
+                } else {
+                    setIsNameConfirmed(false);
+                }
+            };
+
+            const handleNameKeyDown = (e) => {
+                if (e.key === 'Enter') {
+                    if (e.nativeEvent && (e.nativeEvent.isComposing || e.keyCode === 229)) return;
+                    e.preventDefault();
+                    if (playerName && playerName.trim() !== "") {
+                        e.target.blur();         
+                    } else {
+                        setShowNameModal(true);
+                    }
+                }
+            };
+
+            const closeStatsModal = () => {
+                setShowStats(false);
+                setIsTeacherMode(false);
+                setClassFilter("ALL");
+                setShowPasscodeModal(false);
+                setPasscodeInput("");
+                setPasscodeError("");
+            };
+
+            const handleTeacherCheckboxChange = (e) => {
+                if (e.target.checked) {
+                    setPasscodeInput("");
+                    setPasscodeError("");
+                    setShowPasscodeModal(true);
+                } else {
+                    setIsTeacherMode(false);
+                    setClassFilter("ALL");
+                    setPasscodeError("");
+                }
+            };
+
+            const handleVerifyPasscode = (e) => {
+                if (e) e.preventDefault();
+                if (passcodeInput.trim() === TEACHER_PASSCODE) {
+                    setIsTeacherMode(true);
+                    setClassFilter("ALL");
+                    setShowPasscodeModal(false);
+                    setPasscodeInput("");
+                    setPasscodeError("");
+                } else {
+                    setPasscodeError("Mật khẩu không đúng. Vui lòng thử lại.");
+                }
+            };
+
+            const resetLesson = (targetLesson = lesson) => {
+                setCurrentIndex(0); 
+                setCurrentLoop(1);
+                setCorrectChars(0);
+                setErrors(0); 
+                setAccuracy(100); 
+                setStartTime(null); 
+                setIsFinished(false); 
+                setIsTimeout(false);
+                setFinalResult(null);
+                setTimeLeft(targetLesson.isExam ? (targetLesson.timeLimit || 600) : null);
+                setShowStats(false); 
+                setIsTeacherMode(false);
+                setClassFilter("ALL");
+                setShowPasscodeModal(false);
+                setPasscodeInput("");
+                setPasscodeError("");
+                setHasError(false);
+            };
+
+            const selectLessonWithGate = (selected) => {
+                if (!selected) return;
+                if (selected.requiresCode) {
+                    setPendingExamLesson(selected);
+                    setExamCodeInput("");
+                    setExamCodeError("");
+                    return;
+                }
+                setLesson(selected);
+                resetLesson(selected);
+            };
+
+            const handleVerifyExamCode = (e) => {
+                if (e) e.preventDefault();
+                if (!pendingExamLesson) return;
+                if (examCodeInput.trim() === pendingExamLesson.requiresCode) {
+                    const target = pendingExamLesson;
+                    setPendingExamLesson(null);
+                    setExamCodeInput("");
+                    setExamCodeError("");
+                    setLesson(target);
+                    resetLesson(target);
+                } else {
+                    setExamCodeError("Mã vào thi không đúng. Vui lòng nhập mã 2026.");
+                }
+            };
+
+            const handleCancelExamCode = () => {
+                setPendingExamLesson(null);
+                setExamCodeInput("");
+                setExamCodeError("");
+            };
+
+            const handleNextLesson = () => {
+                const currentIdx = lessons.findIndex(l => l.id === lesson.id);
+                const nextLesson = currentIdx < lessons.length - 1 ? lessons[currentIdx + 1] : lessons[0];
+                selectLessonWithGate(nextLesson);
+            };
+
+            const formatTime = (seconds) => {
+                if (isNaN(seconds) || seconds === null) return "00:00";
+                const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const s = (seconds % 60).toString().padStart(2, '0');
+                return `${m}:${s}`;
+            };
+            
+            const clearAllData = async () => {
+                if (!isTeacherMode) {
+                    setShowPasscodeModal(true);
+                    return;
+                }
+                setLocalSessionStats([]);
+                if (!db) return alert("Đã xóa dữ liệu phiên hiện tại.");
+                if (window.confirm("Thầy/Cô có chắc chắn muốn XÓA VĨNH VIỄN toàn bộ lịch sử điểm trên máy chủ không?")) {
+                    try {
+                        const snapshot = await db.collection("stats").get();
+                        const batches = [];
+                        let currentBatch = db.batch();
+                        let count = 0;
+                        snapshot.docs.forEach((doc) => {
+                            currentBatch.delete(doc.ref);
+                            count++;
+                            if (count === 490) {
+                                batches.push(currentBatch.commit());
+                                currentBatch = db.batch();
+                                count = 0;
+                            }
+                        });
+                        if (count > 0) batches.push(currentBatch.commit());
+                        await Promise.all(batches);
+                        setStatsData([]);
+                        alert("Đã làm sạch toàn bộ dữ liệu thành công!");
+                    } catch (error) {
+                        alert("Có lỗi xảy ra khi xóa dữ liệu: " + (error && error.message ? error.message : ""));
+                    }
+                }
+            };
+
+            const combinedSessionStats = React.useMemo(() => {
+                const sessionServerData = statsData.filter(item => item.timeMs === 0 || item.timeMs >= sessionStart);
+                const merged = [...sessionServerData];
+                localSessionStats.forEach(localItem => {
+                    const alreadyInServer = merged.some(serverItem =>
+                        (serverItem.playerName || "").trim().toLowerCase() === (localItem.playerName || "").trim().toLowerCase() &&
+                        (serverItem.studentClass || "") === (localItem.studentClass || "") &&
+                        serverItem.lessonTitle === localItem.lessonTitle &&
+                        (serverItem.errors || 0) === (localItem.errors || 0) &&
+                        (serverItem.accuracy || 0) === (localItem.accuracy || 0) &&
+                        (serverItem.completion !== undefined ? serverItem.completion : 100) === localItem.completion &&
+                        Math.abs((serverItem.timeTaken || 0) - (localItem.timeTaken || 0)) <= 1
+                    );
+                    if (!alreadyInServer) {
+                        merged.unshift(localItem);
+                    }
+                });
+                return merged;
+            }, [statsData, localSessionStats, sessionStart]);
+
+            const displayedStats = React.useMemo(() => {
+                if (isTeacherMode) {
+                    const allSavedStats = [...statsData];
+                    localSessionStats.forEach(localItem => {
+                        const alreadyInServer = allSavedStats.some(serverItem =>
+                            (serverItem.playerName || "").trim().toLowerCase() === (localItem.playerName || "").trim().toLowerCase() &&
+                            (serverItem.studentClass || "") === (localItem.studentClass || "") &&
+                            serverItem.lessonTitle === localItem.lessonTitle &&
+                            (serverItem.errors || 0) === (localItem.errors || 0) &&
+                            (serverItem.accuracy || 0) === (localItem.accuracy || 0) &&
+                            (serverItem.completion !== undefined ? serverItem.completion : 100) === localItem.completion &&
+                            Math.abs((serverItem.timeTaken || 0) - (localItem.timeTaken || 0)) <= 1
+                        );
+                        if (!alreadyInServer) {
+                            allSavedStats.unshift(localItem);
+                        }
+                    });
+
+                    const filteredByClass = allSavedStats.filter(item => {
+                        const cls = (item.studentClass || "").trim();
+                        if (classFilter === "ALL") return true;
+                        if (classFilter === "GRADE_2") return cls.startsWith("2.");
+                        if (classFilter === "GRADE_3") return cls.startsWith("3.");
+                        return cls === classFilter;
+                    });
+
+                    return filteredByClass.sort((a, b) => {
+                        const numA = parseInt((a.lessonTitle || "").match(/Bài (\d+)/i)?.[1] || 999, 10);
+                        const numB = parseInt((b.lessonTitle || "").match(/Bài (\d+)/i)?.[1] || 999, 10);
+                        if (numA !== numB) return numA - numB;
+
+                        const compA = a.completion !== undefined ? a.completion : 100;
+                        const compB = b.completion !== undefined ? b.completion : 100;
+                        const scoreA = calcExpectedScore(compA, a.accuracy || 0);
+                        const scoreB = calcExpectedScore(compB, b.accuracy || 0);
+                        if (scoreA !== scoreB) return scoreB - scoreA;
+
+                        if (compA !== compB) return compB - compA;
+                        if ((a.accuracy || 0) !== (b.accuracy || 0)) return (b.accuracy || 0) - (a.accuracy || 0);
+                        return (a.timeTaken || 0) - (b.timeTaken || 0);
+                    });
+                } else {
+                    const targetName = playerName.trim().toLowerCase();
+                    if (!targetName) return combinedSessionStats;
+                    return combinedSessionStats.filter(stat => (stat.playerName || "").trim().toLowerCase() === targetName);
+                }
+            }, [isTeacherMode, classFilter, statsData, localSessionStats, combinedSessionStats, playerName]);
+
+            const exportToCSV = () => {
+                let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
+                if (isTeacherMode) {
+                    csvContent += "Thời gian,Tên Học Sinh,Lớp,Bài tập,Số lỗi,Chính xác,% Hoàn thành,Điểm dự kiến\n";
+                } else {
+                    csvContent += "Thời gian,Tên Học Sinh,Lớp,Bài tập,Số lỗi,Chính xác,% Hoàn thành\n";
+                }
+
+                displayedStats.forEach(stat => {
+                    const timeStr = formatTime(stat.timeTaken);
+                    const name = `"${stat.playerName || ""}"`;
+                    const cls = `"${stat.studentClass || ""}"`;
+                    const lessonTitle = `"${stat.lessonTitle || ""}"`;
+                    const errCount = stat.errors || 0;
+                    const accNum = stat.accuracy || 0;
+                    const compNum = stat.completion !== undefined ? stat.completion : 100;
+                    const acc = `"${accNum}%"`;
+                    const comp = `"${compNum}%"`;
+                    if (isTeacherMode) {
+                        const expectedScoreStr = `"${formatScore(calcExpectedScore(compNum, accNum))}"`;
+                        csvContent += `${timeStr},${name},${cls},${lessonTitle},${errCount},${acc},${comp},${expectedScoreStr}\n`;
+                    } else {
+                        csvContent += `${timeStr},${name},${cls},${lessonTitle},${errCount},${acc},${comp}\n`;
+                    }
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `Thong_Ke_Go_Phim_${new Date().toLocaleDateString('vi-VN').replace(/\//g, '-')}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const currentExpectedChar = isFinished ? null : currentText[currentIndex];
+            const fingerInfo = currentExpectedChar ? getFingerSuggestion(currentExpectedChar) : null;
+            const liveCompletion = calcCompletionPercent(lesson, currentLoop, currentIndex);
+
+            return (
+                <div className="flex flex-col h-screen overflow-hidden relative">
+
+                    {showNameModal && (
+                        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60]">
+                            <div className="bg-white rounded-3xl shadow-2xl p-8 flex flex-col items-center gap-5 max-w-md w-11/12 animate-pop-in border-4 border-blue-100">
+                                <div className="text-6xl">👋</div>
+                                <h2 className="text-2xl font-bold text-gray-800 text-center">Chào em, em tên là gì nhỉ?</h2>
+                                <input 
+                                    type="text" placeholder="Nhập tên của em vào đây nhé..." 
+                                    value={playerName} onChange={(e) => setPlayerName(e.target.value)}
+                                    onKeyDown={(e) => { 
+                                        if (e.key === 'Enter' && playerName.trim() !== '') {
+                                            setIsNameConfirmed(true); setShowNameModal(false); document.activeElement?.blur(); 
+                                        } 
+                                    }}
+                                    className="w-full text-xl p-3 border-2 border-blue-400 rounded-xl outline-none focus:border-blue-600 font-bold text-center text-gray-800 shadow-inner" autoFocus
+                                />
+
+                                <div className="w-full bg-blue-50/70 border-2 border-blue-200 rounded-2xl p-4 grid grid-cols-2 gap-4">
+                                    <div className="flex flex-col gap-2.5">
+                                        <label className="flex items-center justify-center gap-2 cursor-pointer font-bold text-gray-800 text-base select-none">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedGrade === 2}
+                                                onChange={() => setSelectedGrade(2)}
+                                                className="w-5 h-5 rounded text-blue-600 cursor-pointer"
+                                            />
+                                            <span>Lớp 2</span>
+                                        </label>
+                                        <select
+                                            aria-label="Chọn lớp khối 2"
+                                            value={grade2Class}
+                                            disabled={selectedGrade !== 2}
+                                            onChange={(e) => setGrade2Class(e.target.value)}
+                                            className={`w-full p-2.5 border-2 rounded-xl font-bold text-base text-center outline-none transition ${
+                                                selectedGrade === 2
+                                                    ? 'border-blue-400 bg-white text-gray-800 focus:border-blue-600 cursor-pointer'
+                                                    : 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                                            }`}
+                                        >
+                                            {GRADE_2_CLASSES.map(cls => (
+                                                <option key={cls} value={cls}>{cls}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="flex flex-col gap-2.5">
+                                        <label className="flex items-center justify-center gap-2 cursor-pointer font-bold text-gray-800 text-base select-none">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedGrade === 3}
+                                                onChange={() => setSelectedGrade(3)}
+                                                className="w-5 h-5 rounded text-blue-600 cursor-pointer"
+                                            />
+                                            <span>Lớp 3</span>
+                                        </label>
+                                        <select
+                                            aria-label="Chọn lớp khối 3"
+                                            value={grade3Class}
+                                            disabled={selectedGrade !== 3}
+                                            onChange={(e) => setGrade3Class(e.target.value)}
+                                            className={`w-full p-2.5 border-2 rounded-xl font-bold text-base text-center outline-none transition ${
+                                                selectedGrade === 3
+                                                    ? 'border-blue-400 bg-white text-gray-800 focus:border-blue-600 cursor-pointer'
+                                                    : 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                                            }`}
+                                        >
+                                            {GRADE_3_CLASSES.map(cls => (
+                                                <option key={cls} value={cls}>{cls}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    onClick={() => { if (playerName.trim() !== '') { setIsNameConfirmed(true); setShowNameModal(false); document.activeElement?.blur(); } }}
+                                    className={`w-full py-3 rounded-xl font-bold text-xl text-white transition shadow-md flex items-center justify-center gap-2 ${playerName.trim() !== '' ? 'bg-blue-500 hover:bg-blue-600 transform hover:-translate-y-1' : 'bg-gray-400 cursor-not-allowed'}`}
+                                    disabled={playerName.trim() === ''}
+                                >🚀 Bắt đầu thực hành</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {isOffline ? (
+                        <div className="bg-red-600 text-white text-center text-sm py-1 font-bold z-50 relative">
+                            ⚠️ Mất kết nối mạng. Học sinh luyện gõ bình thường nhưng điểm không được lưu lên máy chủ.
+                        </div>
+                    ) : null}
+
+                    <div className="bg-[#202124] text-white p-2 flex justify-between items-center shadow-md z-20 h-14">
+                        <div className="flex items-center gap-3 h-full">
+                            <div className="font-bold text-lg ml-2 flex items-center gap-2">⌨️ Go</div>
+                            <div className={`bg-white rounded px-2 py-1 flex items-center h-8 border-2 ${!isNameConfirmed ? 'border-transparent' : 'border-green-500'} ml-2`}>
+                                <span className="text-gray-500 mr-2 text-sm">👤</span>
+                                <input 
+                                    id="playerNameInput"
+                                    type="text" placeholder="Nhập tên của em..." value={playerName} 
+                                    onChange={(e) => { setPlayerName(e.target.value); setIsNameConfirmed(false); }} 
+                                    onBlur={handleNameBlur}
+                                    onKeyDown={handleNameKeyDown}
+                                    className="text-black outline-none border-none bg-transparent w-36 text-sm font-bold"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowNameModal(true)}
+                                title="Đổi lớp của học sinh"
+                                className="bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded text-xs font-bold shadow-sm transition"
+                            >
+                                Lớp {studentClass}
+                            </button>
+                        </div>
+                        <div className="flex gap-4 items-center text-sm">
+                            <select 
+                                className="text-black px-2 py-1.5 rounded outline-none font-bold bg-yellow-100" 
+                                value={lesson.id} 
+                                onChange={(e) => { 
+                                    const selected = lessons.find(l => l.id.toString() === e.target.value);
+                                    if (selected) selectLessonWithGate(selected);
+                                    e.target.blur(); 
+                                }}
+                            >
+                                {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
+                            </select>
+
+                            {lesson.isExam && !isFinished && (
+                                <span className={`font-bold px-3 py-1 rounded shadow-inner flex items-center gap-1 ${(timeLeft !== null && timeLeft <= 60) ? 'bg-red-600 text-white animate-pulse' : 'bg-orange-500 text-white'}`}>
+                                    ⏱️ {formatTime(timeLeft !== null ? timeLeft : lesson.timeLimit)}
+                                </span>
+                            )}
+                            
+                            {!isFinished && (
+                                <span className="font-bold text-yellow-400 bg-gray-800 px-3 py-1 rounded shadow-inner">
+                                    {lesson.id >= 6 ? `Câu số: ${currentLoop}/${maxLoops}` : `Lượt: ${currentLoop}/${maxLoops}`}
+                                </span>
+                            )}
+
+                            {lesson.isExam && !isFinished && (
+                                <span className="font-bold text-green-400">Hoàn thành: {liveCompletion}%</span>
+                            )}
+                            
+                            <span className="font-bold text-blue-400">Chính xác: {accuracy}%</span>
+                            <button onClick={() => { setIsTeacherMode(false); setClassFilter("ALL"); setShowStats(true); }} className="bg-[#dcfce7] border border-[#22c55e] text-[#166534] px-4 py-1.5 rounded font-bold shadow-sm hover:bg-[#bbf7d0] transition flex items-center gap-2">
+                                📊 Thống kê
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 ocean-bg relative" onClick={() => document.activeElement?.blur()}>
+                        <div className="bubble w-4 h-4 left-[20%] bottom-[10%]"></div>
+                        <div className="bubble w-6 h-6 left-[70%] bottom-[40%] animation-delay-2000"></div>
+                        <div className="absolute top-10 left-20 text-6xl opacity-80">☁️</div>
+                        <div className="absolute top-16 right-32 text-6xl opacity-80">☁️</div>
+                        <div className="absolute bottom-2 left-[5%] text-5xl z-10 opacity-90">🪸</div>
+                        <div className="absolute bottom-1 left-[15%] text-4xl z-10">🐚</div>
+                        <div className="absolute bottom-2 left-32 text-4xl z-10">🦀</div>
+                        <div className="absolute bottom-16 left-[25%] text-4xl z-10 fish">🐠</div>
+                        <div className="absolute bottom-3 left-[40%] text-5xl z-10 opacity-80">🪸</div>
+                        <div className="absolute bottom-8 left-[50%] text-4xl z-10 fish-slow">🐡</div>
+                        <div className="absolute bottom-6 right-[35%] text-4xl z-10">🐙</div>
+                        <div className="absolute bottom-0 right-[25%] text-6xl z-10 opacity-90">🪸</div>
+                        <div className="absolute bottom-20 right-[15%] text-4xl z-10 fish">🐠</div>
+                        <div className="absolute bottom-4 right-20 text-5xl z-10">🐳</div>
+                        <div className="absolute bottom-2 right-[5%] text-3xl z-10">🐚</div>
+
+                        <div className={`absolute top-0 left-0 w-full ${isFinished ? 'h-full' : 'h-[70%]'} flex flex-col items-center justify-center z-10 px-4`}>
+                            {isFinished ? (
+                                <div className="bg-white px-6 py-4 rounded-2xl shadow-2xl flex flex-col items-center gap-3 max-w-md w-full text-center animate-pop-in">
+                                    <h2 className={`text-xl font-bold ${isTimeout ? 'text-orange-600' : 'text-green-600'}`}>
+                                        {isTimeout ? '⏰ Hết thời gian 10 phút! Đã tự động nộp bài.' : '🎉 Tuyệt vời! Em đã hoàn thành bài tập!'}
+                                    </h2>
+                                    {finalResult && (
+                                        <div className="grid grid-cols-3 gap-3 w-full bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                            <div className="flex flex-col">
+                                                <span className="text-[11px] text-gray-500 font-bold uppercase">Hoàn thành</span>
+                                                <span className="text-xl font-bold text-purple-600">{finalResult.completion}%</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[11px] text-gray-500 font-bold uppercase">Chính xác</span>
+                                                <span className="text-xl font-bold text-green-600">{finalResult.accuracy}%</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[11px] text-gray-500 font-bold uppercase">Thời gian</span>
+                                                <span className="text-xl font-bold text-blue-600">{formatTime(finalResult.timeTaken)}</span>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className="flex gap-3">
+                                        <button onClick={() => resetLesson(lesson)} className="px-5 py-2 bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-bold rounded-xl shadow transition text-base flex items-center gap-2">🔄 Gõ lại</button>
+                                        <button onClick={handleNextLesson} className="px-5 py-2 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl shadow transition text-base flex items-center gap-2">⏭️ Bài tiếp</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="font-mono flex flex-nowrap whitespace-nowrap justify-center items-center px-4 w-full overflow-hidden">
+                                    {currentText.split('').map((char, index) => {
+                                        let statusClass = "waiting";
+                                        if (index < currentIndex) statusClass = "done";
+                                        else if (index === currentIndex) statusClass = hasError ? "current error" : "current";
+                                        return <span key={index} className={`typing-char ${statusClass}`}>{char === ' ' ? '\u00A0' : char}</span>;
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {!isFinished && fingerInfo ? (
+                        <div className="w-full bg-white border-t-4 border-yellow-400 p-2 px-8 flex items-center justify-center gap-3 z-20 font-bold shadow-sm h-12">
+                            {fingerInfo.isUpper && (
+                                <>
+                                    <div className="bg-orange-500 px-2 h-6 flex items-center justify-center rounded text-white text-xs shadow-sm">Shift</div>
+                                    <span className="text-gray-500 text-sm">+</span>
+                                </>
+                            )}
+                            <div className="bg-orange-400 w-6 h-6 flex items-center justify-center rounded text-white text-sm shadow-sm uppercase">{fingerInfo.letter}</div>
+                            <span className="text-gray-800 text-sm">{fingerInfo.name} {fingerInfo.isUpper ? `(Kèm ${fingerInfo.shiftName})` : ''}</span>
+                        </div>
+                    ) : null}
+
+                    <div className="bg-[#e5e7eb] w-full flex justify-between items-end z-20 relative border-t border-gray-300">
+                        <div className="flex-1 flex justify-center pb-2 pointer-events-none hidden md:flex">
+                            <CuteHand isLeft={true} expectedFingerName={fingerInfo ? fingerInfo.name : null} expectedShiftFingerName={fingerInfo ? fingerInfo.shiftName : null} />
+                        </div>
+
+                        <div className="flex flex-col gap-1 z-20 flex-shrink-0 py-6">
+                            {keyboardLayout.map((row, rowIndex) => (
+                                <div key={rowIndex} className="flex gap-1 justify-center">
+                                    {row.map((btn, btnIndex) => {
+                                        const isExpectedBase = !isFinished && fingerInfo && btn.code === fingerInfo.baseCode;
+                                        let isExpectedShift = false;
+                                        if (!isFinished && fingerInfo && fingerInfo.isUpper) {
+                                            if (fingerInfo.shiftName === 'Ngón út tay phải' && btn.code === 'ShiftRight') isExpectedShift = true;
+                                            if (fingerInfo.shiftName === 'Ngón út tay trái' && btn.code === 'ShiftLeft') isExpectedShift = true;
+                                        }
+                                        const isExpected = isExpectedBase || isExpectedShift;
+                                        
+                                        const isPressed = activeCode === btn.code || (activeCode && activeCode.includes('Shift') && btn.code.includes('Shift') && activeCode === btn.code);
+
+                                        const btnClasses = `key ${btn.class} ${isPressed ? 'active-typing' : ''} ${isExpected ? 'target-key' : ''}`;
+                                        
+                                        return <div key={btnIndex} className={btnClasses}>{btn.label || btn.char}</div>;
+                                    })}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="flex-1 flex justify-center pb-2 pointer-events-none hidden md:flex">
+                            <CuteHand isLeft={false} expectedFingerName={fingerInfo ? fingerInfo.name : null} expectedShiftFingerName={fingerInfo ? fingerInfo.shiftName : null} />
+                        </div>
+                    </div>
+
+                    {showStats ? (
+                        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+                            <div className="bg-white rounded-xl shadow-2xl w-11/12 max-w-5xl flex flex-col max-h-[85vh] overflow-hidden border-2 border-green-500">
+                                <div className="bg-white text-green-700 p-4 flex flex-wrap justify-between items-center gap-3 border-b-2 border-green-100">
+                                    <h2 className="text-2xl font-bold flex items-center gap-2">📊 Kết Quả Của Em</h2>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        {isTeacherMode ? (
+                                            <select
+                                                value={classFilter}
+                                                onChange={(e) => setClassFilter(e.target.value)}
+                                                className="border-2 border-green-500 bg-green-50 text-green-900 px-3 py-1.5 rounded-lg text-sm font-bold outline-none cursor-pointer"
+                                            >
+                                                <option value="ALL">Tất cả các lớp</option>
+                                                <option value="GRADE_2">Khối 2 (2.1 - 2.8)</option>
+                                                <option value="GRADE_3">Khối 3 (3.1 - 3.8)</option>
+                                                {ALL_CLASSES.map(cls => (
+                                                    <option key={cls} value={cls}>Lớp {cls}</option>
+                                                ))}
+                                            </select>
+                                        ) : null}
+                                        <button onClick={exportToCSV} className="bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm font-bold shadow-sm hover:bg-blue-600 transition flex items-center gap-1">📥 Xuất Excel</button>
+                                        {isTeacherMode && !isOffline ? (
+                                            <button onClick={clearAllData} className="bg-red-500 text-white px-3 py-1.5 rounded-lg text-sm font-bold shadow-sm hover:bg-red-600 transition">🗑️ Làm sạch</button>
+                                        ) : null}
+                                        <label className="flex items-center gap-2 cursor-pointer font-medium text-gray-700 bg-gray-100 px-3 py-1.5 rounded-lg text-sm border hover:bg-gray-200">
+                                            <input type="checkbox" checked={isTeacherMode} onChange={handleTeacherCheckboxChange} className="w-4 h-4 rounded text-green-600" />Giáo viên
+                                        </label>
+                                        <button onClick={closeStatsModal} className="text-gray-500 hover:text-red-500 text-3xl font-bold ml-1">×</button>
+                                    </div>
+                                </div>
+                                {statsError ? (
+                                    <div className="bg-red-50 text-red-700 px-4 py-2 text-sm font-semibold border-b border-red-200">
+                                        ⚠️ {statsError}
+                                    </div>
+                                ) : null}
+                                <div className="p-0 overflow-y-auto bg-gray-50">
+                                    <table className="w-full text-left bg-white shadow-sm border-collapse">
+                                        <thead className="bg-green-50 text-green-800 sticky top-0 z-10 shadow-sm">
+                                            <tr>
+                                                <th className="p-4 border-b border-green-200 font-bold">Thời gian</th>
+                                                <th className="p-4 border-b border-green-200 font-bold">Tên Học Sinh</th>
+                                                <th className="p-4 border-b border-green-200 font-bold text-center">Lớp</th>
+                                                <th className="p-4 border-b border-green-200 font-bold">Bài tập</th>
+                                                <th className="p-4 border-b border-green-200 font-bold text-center text-red-600">Số lỗi</th>
+                                                <th className="p-4 border-b border-green-200 font-bold text-center">Chính xác</th>
+                                                <th className="p-4 border-b border-green-200 font-bold text-center text-purple-700">% Hoàn thành</th>
+                                                {isTeacherMode ? (
+                                                    <th className="p-4 border-b border-green-200 font-bold text-center text-emerald-700">Điểm dự kiến</th>
+                                                ) : null}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {displayedStats.length === 0 ? (
+                                                <tr><td colSpan={isTeacherMode ? "8" : "7"} className="p-6 text-center text-gray-500 italic">Chưa có kết quả nào...</td></tr>
+                                            ) : (
+                                                displayedStats.map(stat => {
+                                                    const acc = stat.accuracy || 0;
+                                                    const comp = stat.completion !== undefined ? stat.completion : 100;
+                                                    const expectedScore = calcExpectedScore(comp, acc);
+                                                    const isNeedsImprovement = acc < 80 || comp < 100;
+                                                    const rowClass = isNeedsImprovement ? "bg-red-50 hover:bg-red-100 border-b border-red-200" : "hover:bg-green-50 border-b border-gray-100";
+                                                        
+                                                    return (
+                                                        <tr key={stat.id} className={rowClass}>
+                                                            <td className="p-4 text-gray-600 text-sm">{formatTime(stat.timeTaken)}</td>
+                                                            <td className={`p-4 font-bold text-lg ${isNeedsImprovement ? 'text-red-700' : 'text-blue-600'}`}>{stat.playerName || "Khách"}</td>
+                                                            <td className="p-4 text-center font-bold text-sm text-gray-700">{stat.studentClass || "-"}</td>
+                                                            <td className="p-4 text-gray-700 text-sm font-medium">{stat.lessonTitle || ""}</td>
+                                                            <td className={`p-4 text-center font-bold text-xl ${isNeedsImprovement ? 'text-red-700' : 'text-red-500'}`}>{stat.errors || 0}</td>
+                                                            <td className="p-4 text-center">
+                                                                <span className={`font-bold text-xl ${acc < 80 ? 'text-red-700' : 'text-green-600'}`}>{acc}%</span>
+                                                            </td>
+                                                            <td className="p-4 text-center">
+                                                                <span className={`font-bold text-xl ${comp < 100 ? 'text-orange-600' : 'text-purple-700'}`}>{comp}%</span>
+                                                            </td>
+                                                            {isTeacherMode ? (
+                                                                <td className="p-4 text-center">
+                                                                    <span className="font-bold text-xl text-emerald-700">{formatScore(expectedScore)}</span>
+                                                                </td>
+                                                            ) : null}
+                                                        </tr>
+                                                    );
+                                                })
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    ) : null}
+
+                    {pendingExamLesson ? (
+                        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70]">
+                            <form onSubmit={handleVerifyExamCode} className="bg-white rounded-2xl shadow-2xl p-6 flex flex-col gap-4 max-w-sm w-11/12 animate-pop-in border-2 border-blue-500">
+                                <h3 className="text-xl font-bold text-gray-800">📝 Mã vào thi — {pendingExamLesson.title}</h3>
+                                <p className="text-sm text-gray-600">Thời gian làm bài: 10 phút. Nhập mã vào thi do giáo viên cung cấp để bắt đầu.</p>
+                                <input
+                                    type="password"
+                                    value={examCodeInput}
+                                    onChange={(e) => { setExamCodeInput(e.target.value); setExamCodeError(""); }}
+                                    placeholder="Nhập mã vào thi..."
+                                    className="w-full text-base p-2.5 border-2 border-gray-300 rounded-xl outline-none focus:border-blue-600 font-bold text-gray-800 text-center"
+                                    autoFocus
+                                />
+                                {examCodeError ? (
+                                    <div className="text-sm font-semibold text-red-600">{examCodeError}</div>
+                                ) : null}
+                                <div className="flex justify-end gap-2 mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={handleCancelExamCode}
+                                        className="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-sm"
+                                    >Hủy</button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm"
+                                    >Vào thi</button>
+                                </div>
+                            </form>
+                        </div>
+                    ) : null}
+
+                    {showPasscodeModal ? (
+                        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[70]">
+                            <form onSubmit={handleVerifyPasscode} className="bg-white rounded-2xl shadow-2xl p-6 flex flex-col gap-4 max-w-sm w-11/12 animate-pop-in border-2 border-green-500">
+                                <h3 className="text-xl font-bold text-gray-800">🔐 Xác thực Giáo viên</h3>
+                                <p className="text-sm text-gray-600">Nhập mật khẩu giáo viên để mở bảng tổng hợp và nút Làm sạch.</p>
+                                <input
+                                    type="password"
+                                    value={passcodeInput}
+                                    onChange={(e) => { setPasscodeInput(e.target.value); setPasscodeError(""); }}
+                                    placeholder="Nhập mật khẩu..."
+                                    className="w-full text-base p-2.5 border-2 border-gray-300 rounded-xl outline-none focus:border-green-600 font-bold text-gray-800"
+                                    autoFocus
+                                />
+                                {passcodeError ? (
+                                    <div className="text-sm font-semibold text-red-600">{passcodeError}</div>
+                                ) : null}
+                                <div className="flex justify-end gap-2 mt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => { setShowPasscodeModal(false); setPasscodeInput(""); setPasscodeError(""); }}
+                                        className="px-4 py-2 rounded-xl bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold text-sm"
+                                    >Hủy</button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-sm"
+                                    >Xác nhận</button>
+                                </div>
+                            </form>
+                        </div>
+                    ) : null}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ErrorBoundary><App /></ErrorBoundary>);
+    </script>
+</body>
+</html>
